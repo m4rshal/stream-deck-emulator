@@ -30,3 +30,8 @@
 .touchkey { display: grid; place-items: center; width: var(--k); height: calc(var(--k) * .5); cursor: pointer; }
 .touchkey::before { content: ""; width: 72%; height: calc(var(--k) * .08); border-radius: calc(var(--k) * .04); background: var(--color, #4a4a4a); }
 .screen { box-sizing: border-box; grid-column: span var(--span); width: 100%; aspect-ratio: var(--w) / var(--h); border: 2px solid #454545; border-radius: calc(var(--k) * .08); background: #000; overflow: hidden; }
+
+/* Encoders have their own grid, independent of the keypad columns. */
+.dial-row { grid-column: 1 / -1; width: 100%; display: grid; grid-template-columns: repeat(var(--dials), 1fr); justify-items: center; }
+.panel[data-model="plusxl"] { --k: clamp(24px, min((100vw - 84px) / 11, (100dvh - 300px) / 6.1), 104px); }
+.panel[data-model="plusxl"] .face { transform: rotate(90deg); }

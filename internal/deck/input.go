@@ -56,7 +56,16 @@ func (d *Device) Touch(kind uint8, x, y, x2, y2 uint16) error {
 		return ErrInput
 	}
 	le := binary.LittleEndian
-	r := newInputReport(inputTouch, lenTouch)
+	length := lenTouch
+	if d.model.ID == "plusxl" {
+		switch kind {
+		case TouchShort:
+			length = 0x10
+		case TouchDrag:
+			length = 0x0e
+		}
+	}
+	r := newInputReport(inputTouch, length)
 	r[offTouchKind] = kind
 	le.PutUint16(r[offTouchX:], x)
 	le.PutUint16(r[offTouchY:], y)

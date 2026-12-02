@@ -19,6 +19,7 @@ It is built for plugin developers who do not own every model.
 | Model | Id | Emulated |
 |---|---|---|
 | Stream Deck + | `plus` | 8 keys, 4 dials, touch strip |
+| Stream Deck + XL (experimental) | `plusxl` | 36 keys, 6 dials, touch strip |
 | Stream Deck Neo | `neo` | 8 keys, 2 touch keys, info screen |
 | Stream Deck MK.2 | `mk2` | 15 keys |
 
@@ -44,6 +45,8 @@ It is built for plugin developers who do not own every model.
 
 ## Limitations
 
+- Plus XL is based on the [official HID protocol](https://docs.elgato.com/streamdeck/hid/stream-deck-plus-xl/). USB descriptors and undocumented feature data are provisional; recognition by the official Windows app is not yet verified. Full LCD image uploads (0x08) are not yet rendered. Key JPEGs are returned in wire orientation; the browser rotates them clockwise. The strip PNG is in logical orientation.
+
 - The Neo is implemented from open-source protocol descriptions and has not been compared with a real device. Report anything the app shows differently.
 
 - The web UI has no authentication. Keep it on a loopback address; anyone who can open the page can press your keys.
@@ -68,7 +71,7 @@ It is built for plugin developers who do not own every model.
 
 The web UI talks to the emulator over HTTP, and scripts can do the same: press keys, turn dials and read back what the app drew. The API is not stable yet.
 
-`{id}` is a model id: `plus`, `neo` or `mk2`. The examples use a POSIX shell and the default address.
+`{id}` is a model id: `plus`, `neo`, `mk2` or `plusxl`. The examples use a POSIX shell and the default address.
 
 | Request | Result |
 |---|---|
@@ -100,7 +103,7 @@ curl -X POST http://127.0.0.1:8484/api/devices/plus/input -d '{"type":"dialPress
 curl -X POST http://127.0.0.1:8484/api/devices/plus/input -d '{"type":"dialPress","index":1,"down":false}'
 ```
 
-Touch the strip. `kind` is `1` for a tap, `2` for a long press and `3` for a drag from `x`, `y` to `x2`, `y2`. Coordinates are in strip pixels, 800 by 100 on the Stream Deck +.
+Touch the strip. `kind` is `1` for a tap, `2` for a long press and `3` for a drag from `x`, `y` to `x2`, `y2`. Coordinates are in strip pixels: 800 by 100 on Plus, 1200 by 100 on Plus XL.
 
 ```bash
 curl -X POST http://127.0.0.1:8484/api/devices/plus/input -d '{"type":"touch","kind":1,"x":100,"y":50}'

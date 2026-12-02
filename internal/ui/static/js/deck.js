@@ -77,8 +77,10 @@ function buildStrip(deck, info, send) {
 }
 
 function buildDials(deck, info, send) {
+  const parent = el('div', 'dial-row', deck.panel);
+  parent.style.setProperty('--dials', info.dials);
   for (let i = 0; i < info.dials; i++) {
-    const dial = el('div', 'dial', deck.panel);
+    const dial = el('div', 'dial', parent);
     let angle = 0;
     dial.addEventListener('wheel', e => {
       e.preventDefault();

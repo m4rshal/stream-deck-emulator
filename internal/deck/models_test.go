@@ -28,6 +28,7 @@ func TestModels(t *testing.T) {
 		{"plus", 0x0084, 8, 120, false},
 		{"neo", 0x009a, 8, 96, true},
 		{"mk2", 0x0080, 15, 72, true},
+		{"plusxl", 0x00c6, 36, 112, false},
 	}
 	models := Models()
 	if len(models) != len(want) {

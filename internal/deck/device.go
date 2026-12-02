@@ -53,10 +53,12 @@ type Device struct {
 	keyParts    [][]byte
 	strip       *image.RGBA
 	stripPart   []byte
+	windowPart  []byte
 	screen      []byte
 	screenPart  []byte
 	touchColors []int
 	brightness  int
+	sleepSeconds int32
 	keyDown     []bool
 	dialDown    []bool
 	subs        map[chan Event]struct{}
@@ -108,6 +110,7 @@ func (d *Device) Reset() {
 	d.clearDisplay()
 	d.releaseInputs()
 	d.brightness = defaultBrightness
+	d.sleepSeconds = 0
 	d.drain()
 	d.mu.Unlock()
 	d.publish(Event{Kind: EventReset})
@@ -119,7 +122,7 @@ func (d *Device) clearDisplay() {
 	m := d.model
 	d.keyImages = make([][]byte, m.Keys())
 	d.keyParts = make([][]byte, m.Keys())
-	d.strip, d.stripPart = nil, nil
+	d.strip, d.stripPart, d.windowPart = nil, nil, nil
 	if !m.Strip.Empty() {
 		d.strip = image.NewRGBA(image.Rect(0, 0, m.Strip.W, m.Strip.H))
 	}

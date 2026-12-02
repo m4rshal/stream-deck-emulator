@@ -1,6 +1,9 @@
 package deck
 
-import "log"
+import (
+	"encoding/binary"
+	"log"
+)
 
 func (d *Device) featureReport(id uint8) ([]byte, bool) {
 	r := make([]byte, featureReportSize)
@@ -8,6 +11,13 @@ func (d *Device) featureReport(id uint8) ([]byte, bool) {
 	firmware := func(version string) {
 		r[offFirmwareLength] = firmwareLength
 		copy(r[offFirmwareVersion:], version)
+	}
+	if d.model.ID == "plusxl" && id == 0x0a {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		r[1] = 4
+		binary.LittleEndian.PutUint32(r[2:], uint32(d.sleepSeconds))
+		return r, true
 	}
 	switch id {
 	case reportIDCommand:
@@ -35,6 +45,11 @@ func (d *Device) setFeature(data []byte) {
 	if len(data) > offCommand && data[0] == reportIDCommand {
 		cmd, args := data[offCommand], data[offCommandArgs:]
 		switch {
+		case d.model.ID == "plusxl" && cmd == 0x0d && len(args) >= 4:
+			d.mu.Lock()
+			d.sleepSeconds = int32(binary.LittleEndian.Uint32(args))
+			d.mu.Unlock()
+			return
 		case cmd == cmdBrightness && len(args) >= lenBrightnessArgs:
 			percent := min(int(args[offBrightnessPercent]), maxBrightness)
 			d.mu.Lock()

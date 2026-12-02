@@ -97,8 +97,23 @@ var MK2 = Model{
 	Features:  features(unitInfo(3, 5, 72, 480, 272)),
 }
 
+// PlusXL uses the documented HID geometry. The undocumented unit-info
+// tail and firmware strings are provisional until a hardware dump is available.
+var PlusXL = Model{
+	ID:        "plusxl",
+	Name:      "Stream Deck + XL",
+	ProductID: 0x00c6,
+	Serial:    "EMU00000000004",
+	Rows:      4,
+	Cols:      9,
+	KeySize:   112,
+	Dials:     6,
+	Strip:     Size{W: 1200, H: 100},
+	Features:  features(unitInfo(4, 9, 112, 1280, 800, 0x04, 0x05, 0x01, 0x04, 0x04)),
+}
+
 // Models lists the emulated variants in bus order.
-func Models() []Model { return []Model{Plus, Neo, MK2} }
+func Models() []Model { return []Model{Plus, Neo, MK2, PlusXL} }
 
 func ModelByID(id string) (Model, bool) {
 	for _, m := range Models() {

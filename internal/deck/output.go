@@ -20,6 +20,8 @@ func (d *Device) Out(_ uint32, data []byte) {
 		d.keyChunk(data)
 	case cmd == outStripImage && !d.model.Strip.Empty():
 		d.stripChunk(data)
+	case cmd == outScreenImage && d.model.ID == "plusxl":
+		d.fullWindowChunk(data)
 	case cmd == outScreenImage && !d.model.Screen.Empty():
 		d.screenChunk(data)
 	default:
@@ -132,8 +134,45 @@ func (d *Device) stripChunk(report []byte) {
 		log.Printf("deck: %s: decode strip region %dx%d at %d,%d: %v", d.model.ID, w, h, x, y, err)
 		return
 	}
+	if d.model.ID == "plusxl" {
+		img = clockwise(img)
+	}
 	d.mu.Lock()
 	draw.Draw(d.strip, image.Rect(x, y, x+w, y+h), img, img.Bounds().Min, draw.Src)
+	d.mu.Unlock()
+	d.publish(Event{Kind: EventStrip})
+}
+
+// clockwise restores the logical orientation of Plus XL JPEGs.
+func clockwise(src image.Image) image.Image {
+	b := src.Bounds()
+	dst := image.NewRGBA(image.Rect(0, 0, b.Dy(), b.Dx()))
+	for y := 0; y < b.Dy(); y++ {
+		for x := 0; x < b.Dx(); x++ {
+			dst.Set(b.Dy()-1-y, x, src.At(b.Min.X+x, b.Min.Y+y))
+		}
+	}
+	return dst
+}
+
+func (d *Device) fullWindowChunk(report []byte) {
+	c, ok := parseChunk(report)
+	if !ok {
+		return
+	}
+	d.mu.Lock()
+	encoded := appendChunk(&d.windowPart, c.part, c.last, c.data)
+	d.mu.Unlock()
+	if encoded == nil {
+		return
+	}
+	img, err := jpeg.Decode(bytes.NewReader(encoded))
+	if err != nil {
+		return
+	}
+	img = clockwise(img)
+	d.mu.Lock()
+	draw.Draw(d.strip, d.strip.Bounds(), img, img.Bounds().Min, draw.Src)
 	d.mu.Unlock()
 	d.publish(Event{Kind: EventStrip})
 }
