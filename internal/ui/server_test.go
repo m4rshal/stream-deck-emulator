@@ -36,6 +36,7 @@ func (f *fakeLinker) Statuses() []link.Status {
 		{ID: "plus", State: link.Connected},
 		{ID: "neo", State: link.Disconnected},
 		{ID: "mk2", State: link.Failed, Code: link.CodeClientFailed, Detail: "boom"},
+		{ID: "plusxl", State: link.Disconnected},
 	}
 }
 func (f *fakeLinker) Subscribe() (<-chan link.Status, func()) { return f.ch, func() {} }
@@ -101,10 +102,13 @@ func TestDevices(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 3 {
+	if len(list) != 4 {
 		t.Fatalf("got %d devices", len(list))
 	}
-	plus, neo, mk2 := list[0], list[1], list[2]
+	plus, neo, mk2, xl := list[0], list[1], list[2], list[3]
+	if xl.ID != "plusxl" || xl.Rows != 4 || xl.Cols != 9 || xl.Dials != 6 || xl.KeySize != 112 || xl.Strip == nil || xl.Strip.W != 1200 || xl.Strip.H != 100 || xl.Link.State != link.Disconnected {
+		t.Errorf("plusxl: %+v", xl)
+	}
 	if plus.ID != "plus" || plus.Dials != 4 || plus.Strip == nil || plus.Strip.W != 800 || plus.Screen != nil || plus.Rotated {
 		t.Errorf("plus: %+v", plus)
 	}
@@ -343,11 +347,11 @@ func TestEventsSnapshot(t *testing.T) {
 		t.Errorf("content type %q", ct)
 	}
 
-	// 3 brightness + 2 Neo touch keys + 3 link statuses.
+	// 4 brightness + 2 Neo touch keys + 4 link statuses.
 	var kinds []string
 	var last message
 	scanner := bufio.NewScanner(res.Body)
-	for len(kinds) < 8 && scanner.Scan() {
+	for len(kinds) < 10 && scanner.Scan() {
 		data, ok := strings.CutPrefix(scanner.Text(), "data: ")
 		if !ok {
 			continue
@@ -357,11 +361,11 @@ func TestEventsSnapshot(t *testing.T) {
 		}
 		kinds = append(kinds, last.Device+":"+last.Kind)
 	}
-	want := []string{"plus:brightness", "neo:brightness", "neo:touchkey", "neo:touchkey", "mk2:brightness", "plus:link", "neo:link", "mk2:link"}
+	want := []string{"plus:brightness", "neo:brightness", "neo:touchkey", "neo:touchkey", "mk2:brightness", "plusxl:brightness", "plus:link", "neo:link", "mk2:link", "plusxl:link"}
 	if !reflect.DeepEqual(kinds, want) {
 		t.Errorf("got %v", kinds)
 	}
-	if last.Link == nil || last.Link.Detail != "boom" {
+	if last.Link == nil || last.Link.ID != "plusxl" || last.Link.State != link.Disconnected {
 		t.Errorf("last message %+v", last)
 	}
 
@@ -377,5 +381,48 @@ func TestEventsSnapshot(t *testing.T) {
 			t.Errorf("live event %+v", m)
 		}
 		break
+	}
+}
+
+func TestPlusXLAPI(t *testing.T) {
+	r := newRig([]string{testHost})
+	d := r.devices["plusxl"]
+	d.SetAttached(true)
+	for _, tc := range []struct {
+		body string
+		offset int
+		value byte
+	}{
+		{`{"type":"key","index":35,"down":true}`, 39, 1},
+		{`{"type":"dialPress","index":5,"down":true}`, 10, 1},
+		{`{"type":"dialRotate","index":5,"ticks":-2}`, 10, 254},
+	} {
+		rec := r.do("POST", "/api/devices/plusxl/input", tc.body)
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("input %s: status %d", tc.body, rec.Code)
+		}
+		if report := <-d.In(); report[tc.offset] != tc.value {
+			t.Errorf("input %s: got %d", tc.body, report[tc.offset])
+		}
+	}
+	for _, body := range []string{
+		`{"type":"key","index":36,"down":true}`,
+		`{"type":"dialPress","index":6,"down":true}`,
+		`{"type":"touch","kind":1,"x":1200,"y":0}`,
+	} {
+		rec := r.do("POST", "/api/devices/plusxl/input", body)
+		if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "unsupported_input" {
+			t.Errorf("input %s: status %d", body, rec.Code)
+		}
+	}
+	d.Out(0, keyImageReport(35, []byte{0xff, 0xd8}))
+	if rec := r.do("GET", "/api/devices/plusxl/key/35", ""); rec.Code != http.StatusOK {
+		t.Errorf("key 35: status %d", rec.Code)
+	}
+	if rec := r.do("GET", "/api/devices/plusxl/key/36", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("key 36: status %d", rec.Code)
+	}
+	if rec := r.do("GET", "/api/devices/plusxl/strip", ""); rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("strip: status %d", rec.Code)
 	}
 }
