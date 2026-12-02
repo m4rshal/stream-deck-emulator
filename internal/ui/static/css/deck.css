@@ -34,4 +34,3 @@
 /* Encoders have their own grid, independent of the keypad columns. */
 .dial-row { grid-column: 1 / -1; width: 100%; display: grid; grid-template-columns: repeat(var(--dials), 1fr); justify-items: center; }
 .panel[data-model="plusxl"] { --k: clamp(24px, min((100vw - 84px) / 11, (100dvh - 300px) / 6.1), 104px); }
-.panel[data-model="plusxl"] .face { transform: rotate(90deg); }
